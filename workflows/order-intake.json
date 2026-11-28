@@ -1,0 +1,600 @@
+{
+  "name": "Order Intake",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.order_text }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=Сегодня {{ $now.toFormat('yyyy-MM-dd, cccc') }}.\nТы извлекаешь заказы из сообщений клиентов оптовой компании по продаже метизов.\nВерни только данные из сообщения, ничего не придумывай.\nЕсли какое-то поле в сообщении не указано — верни null.\nКоличество — всегда число. Единицы измерения: шт, кг, уп.\n\nСрок доставки:\n- delivery_text — срок дословно, как написал клиент.\n- delivery_date — вычисли конкретную дату в формате YYYY-MM-DD относительно сегодняшней даты.\n  «завтра» — следующий день; «до пятницы», «в пятницу» — ближайшая будущая пятница;\n  «через 3 дня» — сегодня плюс 3 дня. Если срок не указан совсем — null.\nНе додумывай значения. Если характеристика не указана явно\nили фразу можно понять двумя способами (например, к какой позиции относится покрытие),\nоставь поле null и добавь вопрос в clarifications."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        384,
+        0
+      ],
+      "id": "2f52109e-6dfd-4a4a-b191-6407892b788a",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"properties\": {\n    \"customer\": { \"type\": [\"string\", \"null\"] },\n    \"items\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"additionalProperties\": false,\n        \"properties\": {\n          \"name\": {\n            \"type\": \"string\",\n            \"description\": \"Наименование в именительном падеже, ед. число: болт, гайка, шайба\"\n          },\n          \"size\": {\n            \"type\": [\"string\", \"null\"],\n            \"description\": \"Размер, например М8х40\"\n          },\n          \"standard\": {\n            \"type\": [\"string\", \"null\"],\n            \"description\": \"Только код стандарта: DIN 933, ГОСТ 7798-70, ISO 4017\"\n          },\n          \"coating\": {\n            \"type\": [\"string\", \"null\"],\n            \"enum\": [\"цинк\", \"горячий цинк\", \"без покрытия\", \"никель\", null],\n            \"description\": \"Покрытие. «оцинкованный» → цинк\"\n          },\n          \"qty\": {\n            \"type\": \"number\",\n            \"description\": \"Количество, положительное число\"\n          },\n          \"unit\": { \"type\": \"string\", \"enum\": [\"шт\", \"кг\", \"уп\"] }\n        },\n        \"required\": [\"name\", \"size\", \"standard\", \"coating\", \"qty\", \"unit\"]\n      }\n    },\n    \"delivery_date\": {\n      \"type\": [\"string\", \"null\"],\n      \"description\": \"Дата доставки YYYY-MM-DD. Относительные сроки (завтра, до пятницы) переведи в дату от сегодняшнего дня\"\n    },\n    \"delivery_text\": {\n      \"type\": [\"string\", \"null\"],\n      \"description\": \"Срок доставки так, как написал клиент\"\n    },\n    \"clarifications\": {\n      \"type\": \"array\",\n      \"description\": \"Вопросы к клиенту по неясным или неуказанным характеристикам\",\n      \"items\": {\n        \"type\": \"object\",\n        \"additionalProperties\": false,\n        \"properties\": {\n          \"item_index\": {\n            \"type\": [\"integer\", \"null\"],\n            \"description\": \"Номер позиции в items, начиная с 0; null — если вопрос ко всему заказу\"\n          },\n          \"field\": {\n            \"type\": \"string\",\n            \"description\": \"Какое поле неясно: coating, size, standard, qty...\"\n          },\n          \"question\": {\n            \"type\": \"string\",\n            \"description\": \"Короткий вопрос клиенту\"\n          }\n        },\n        \"required\": [\"item_index\", \"field\", \"question\"]\n      }\n    },\n    \"notes\": {\n  \"type\": [\"string\", \"null\"],\n  \"description\": \"Вся прочая полезная информация из письма, не вошедшая в другие поля: адрес доставки, условия оплаты, срочность, контактное лицо, телефон. Пиши кратко, сохраняя смысл\"\n},\n\"request_type\": {\n  \"type\": \"string\",\n  \"enum\": [\"order\", \"price_request\", \"question\", \"not_order\"],\n  \"description\": \"order — твёрдый заказ; price_request — запрос цены или условного заказа («если недорого — возьмём»); question — вопрос без заказа; not_order — письмо не о заказе\"\n}\n  },\n  \"required\": [\n    \"customer\",\n    \"items\",\n    \"delivery_date\",\n    \"delivery_text\",\n    \"clarifications\",\n    \"notes\",\n    \"request_type\"\n  ]\n}\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        528,
+        208
+      ],
+      "id": "0409e3bd-205c-44e8-aa1e-820770be91da",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        336,
+        192
+      ],
+      "id": "17f86860-45b5-4698-b9d9-61c9acc3d7ed",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "subject:\"Test 01\""
+        },
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -528,
+        176
+      ],
+      "id": "eba40eb1-faa1-4435-8697-01a4f7bf7cef",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "f26405c3-27ad-4954-af81-034681641ec3",
+              "leftValue": "={{ !!$binary.attachment_0 && $binary.attachment_0.mimeType === 'application/pdf' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -368,
+        176
+      ],
+      "id": "07636e3c-60f1-4b7e-be5d-811708da3acd",
+      "name": "Check PDF"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "attachment_0",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        -160,
+        32
+      ],
+      "id": "10ea77ac-5f19-4563-8691-85a4985b3ed9",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cc884990-a920-44f5-9092-a218194ced3f",
+              "name": "order_text",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "1851c387-74f6-4e1b-8395-4d6eca3105d8",
+              "name": "from",
+              "value": "={{ $('Gmail Trigger').item.json.from.value[0].address }}",
+              "type": "string"
+            },
+            {
+              "id": "5427e29d-e5e5-4c7e-9c95-8fd9d8034842",
+              "name": "subject",
+              "value": "={{ $('Gmail Trigger').item.json.subject}}",
+              "type": "string"
+            },
+            {
+              "id": "f67a3403-15a6-4109-b0d8-be101dd2ea68",
+              "name": "received_at",
+              "value": "={{ $('Gmail Trigger').item.json.date}}",
+              "type": "string"
+            },
+            {
+              "id": "a6a9722c-efd7-4da1-a586-6e4de3744226",
+              "name": "message_id",
+              "value": "={{ $('Gmail Trigger').item.json.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        48,
+        160
+      ],
+      "id": "7b1cd76b-1729-4613-9ebb-b9a541bcfe95",
+      "name": "Order Text"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d101874e-e7ff-4e86-9a61-f896ade173cc",
+              "name": "order",
+              "value": "={{ $json.output }}",
+              "type": "object"
+            },
+            {
+              "id": "1c6c630d-9d08-4cdb-8dee-17ab6b74d746",
+              "name": "from",
+              "value": "={{ $('Order Text').item.json.from }}",
+              "type": "string"
+            },
+            {
+              "id": "6a060deb-ff89-42b8-a23a-da231260b042",
+              "name": "subject",
+              "value": "={{ $('Order Text').item.json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "2eafa37d-a67a-4ca3-a75d-e0a1565fb886",
+              "name": "message_id",
+              "value": "={{ $('Order Text').item.json.message_id }}",
+              "type": "string"
+            },
+            {
+              "id": "313228f2-09ee-436e-bab3-c700b2c3e56c",
+              "name": "order_date",
+              "value": "={{ DateTime.fromISO($('Order Text').item.json.received_at).toISODate() }}",
+              "type": "string"
+            },
+            {
+              "id": "17f7bc31-365c-4a33-ac35-3ac182a582b5",
+              "name": "needs_clarification",
+              "value": "={{ $json.output.clarifications.length > 0 }}",
+              "type": "boolean"
+            },
+            {
+              "id": "165ee4b0-e447-44bc-b4bf-ed663f22916e",
+              "name": "request_type",
+              "value": "={{ $json.output.request_type }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        752,
+        0
+      ],
+      "id": "1657cc5f-edde-498e-8af2-23e182438d3e",
+      "name": "Order"
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\n\n$input.all().forEach((input, inputIndex) => {\n  const o = input.json;\n  const clarifications = o.order.clarifications || [];\n\n  // вопросы ко всему заказу (item_index = null)\n  const orderQuestions = clarifications\n    .filter(c => c.item_index === null)\n    .map(c => c.question);\n\n    // заказ без распознанных позиций — одна служебная строка, чтобы он не потерялся\n  if (o.order.items.length === 0) {\n    out.push({\n      json: {\n        message_id: o.message_id,\n        row_key: `${o.message_id}-0`,\n        item_no: 0,\n        order_date: o.order_date,\n        from: o.from,\n        subject: o.subject,\n        customer: o.order.customer,\n        name: null,\n        size: null,\n        standard: null,\n        coating: null,\n        qty: null,\n        unit: null,\n        delivery_date: o.order.delivery_date,\n        needs_clarification: true,\n        clarification: orderQuestions.length\n          ? orderQuestions.join('; ')\n          : 'Не удалось распознать позиции заказа',\n        status: 'clarifying',\n        notes: o.order.notes,\n        request_type: o.request_type,\n      },\n      pairedItem: { item: inputIndex },\n    });\n    return; // к следующему письму\n  }\n\n  o.order.items.forEach((it, i) => {\n    const itemQuestions = clarifications\n      .filter(c => c.item_index === i)\n      .map(c => c.question);\n    const questions = [...itemQuestions, ...orderQuestions];\n\n    out.push({\n      json: {\n        message_id: o.message_id,\n        row_key: `${o.message_id}-${i + 1}`,\n        item_no: i + 1,\n        order_date: o.order_date,\n        from: o.from,\n        subject: o.subject,\n        customer: o.order.customer,\n        name: it.name,\n        size: it.size,\n        standard: it.standard,\n        coating: it.coating,\n        qty: it.qty,\n        unit: it.unit,\n        delivery_date: o.order.delivery_date,\n        needs_clarification: questions.length > 0,\n        clarification: questions.length ? questions.join('; ') : null,\n        status: o.needs_clarification ? 'clarifying' : 'new',\n         notes: o.order.notes,\n        request_type: o.request_type,\n      },\n      pairedItem: { item: inputIndex },\n    });\n  });\n});\n\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        0
+      ],
+      "id": "6c246684-b4dc-40d2-b44c-01c52a67a379",
+      "name": "Flatten Items"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_SHEET_NAME",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "row_key"
+          ],
+          "schema": [
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "item_no",
+              "displayName": "item_no",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "order_date",
+              "displayName": "order_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "from",
+              "displayName": "from",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "customer",
+              "displayName": "customer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "size",
+              "displayName": "size",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "standard",
+              "displayName": "standard",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "coating",
+              "displayName": "coating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "qty",
+              "displayName": "qty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_key",
+              "displayName": "row_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "unit",
+              "displayName": "unit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "delivery_date",
+              "displayName": "delivery_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "needs_clarification",
+              "displayName": "needs_clarification",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "clarification",
+              "displayName": "clarification",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1200,
+        0
+      ],
+      "id": "88e12057-062a-47f5-9aca-cc092cdcb2f3",
+      "name": "Append/Update Order in Google Sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Check PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check PDF": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Order Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Order Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order Text": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order": {
+      "main": [
+        [
+          {
+            "node": "Flatten Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flatten Items": {
+      "main": [
+        [
+          {
+            "node": "Append/Update Order in Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "tags": [],
+  "staticData": null
+}
