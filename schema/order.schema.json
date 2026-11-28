@@ -1,0 +1,88 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "customer": { "type": ["string", "null"] },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Наименование в именительном падеже, ед. число: болт, гайка, шайба"
+          },
+          "size": {
+            "type": ["string", "null"],
+            "description": "Размер, например М8х40"
+          },
+          "standard": {
+            "type": ["string", "null"],
+            "description": "Только код стандарта: DIN 933, ГОСТ 7798-70, ISO 4017"
+          },
+          "coating": {
+            "type": ["string", "null"],
+            "enum": ["цинк", "горячий цинк", "без покрытия", "никель", null],
+            "description": "Покрытие. «оцинкованный» > цинк"
+          },
+          "qty": {
+            "type": "number",
+            "description": "Количество, положительное число"
+          },
+          "unit": { "type": "string", "enum": ["шт", "кг", "уп"] }
+        },
+        "required": ["name", "size", "standard", "coating", "qty", "unit"]
+      }
+    },
+    "delivery_date": {
+      "type": ["string", "null"],
+      "description": "Дата доставки YYYY-MM-DD. Относительные сроки (завтра, до пятницы) переведи в дату от сегодняшнего дня"
+    },
+    "delivery_text": {
+      "type": ["string", "null"],
+      "description": "Срок доставки так, как написал клиент"
+    },
+    "clarifications": {
+      "type": "array",
+      "description": "Вопросы к клиенту по неясным или неуказанным характеристикам",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "item_index": {
+            "type": ["integer", "null"],
+            "description": "Номер позиции в items, начиная с 0; null — если вопрос ко всему заказу"
+          },
+          "field": {
+            "type": "string",
+            "description": "Какое поле неясно: coating, size, standard, qty..."
+          },
+          "question": {
+            "type": "string",
+            "description": "Короткий вопрос клиенту"
+          }
+        },
+        "required": ["item_index", "field", "question"]
+      }
+    },
+    "notes": {
+      "type": ["string", "null"],
+      "description": "Вся прочая полезная информация из письма, не вошедшая в другие поля: адрес доставки, условия оплаты, срочность, контактное лицо, телефон. Пиши кратко, сохраняя смысл"
+    },
+    "request_type": {
+      "type": "string",
+      "enum": ["order", "price_request", "question", "not_order"],
+      "description": "order — твёрдый заказ; price_request — запрос цены или условного заказа («если недорого — возьмём»); question — вопрос без заказа; not_order — письмо не о заказе"
+    }
+  },
+  "required": [
+    "customer",
+    "items",
+    "delivery_date",
+    "delivery_text",
+    "clarifications",
+    "notes",
+    "request_type"
+  ]
+}

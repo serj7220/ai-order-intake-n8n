@@ -1,0 +1,14 @@
+# raw n8n exports before sanitising
+*.raw.json
+raw/
+
+# secrets
+.env
+*.env
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+node_modules/
