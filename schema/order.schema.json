@@ -2,65 +2,78 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "customer": { "type": ["string", "null"] },
+    "request_type": {
+      "type": "string",
+      "enum": ["order", "price_request", "question", "not_order"],
+      "description": "order: a firm order. price_request: a request for prices or a conditional order ('if it is cheap, we will take 50'). question: a question without an order. not_order: the message is not about ordering goods."
+    },
+    "customer": {
+      "type": ["string", "null"],
+      "description": "Customer company name exactly as written in the message, or null."
+    },
     "items": {
       "type": "array",
+      "description": "Order lines. Empty if the message contains no recognisable items. Never invent items that are not in the message.",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
           "name": {
             "type": "string",
-            "description": "Наименование в именительном падеже, ед. число: болт, гайка, шайба"
+            "description": "Item name in the language of the message, nominative singular. Keep the item type when it is given: 'self-tapping screw for wood' and 'self-tapping screw for metal' are different items; so are 'flat washer' and 'spring washer'. Keep trade slang as written; do not guess what it means."
           },
           "size": {
             "type": ["string", "null"],
-            "description": "Размер, например М8х40"
+            "description": "Size in canonical form using Latin letters only: thread diameter with capital M, then 'x' and length, e.g. M8x40, M10x1000. Decimals with a dot: 4.2x19. Washers and nuts: diameter only, e.g. M12 or 12. Convert colloquial forms such as 'm12 by 60' or '12*60' to M12x60. For bolts, screws, studs, anchors and self-tapping screws the length is required: if it is missing, return only the diameter and add a clarification for field 'size'."
           },
           "standard": {
             "type": ["string", "null"],
-            "description": "Только код стандарта: DIN 933, ГОСТ 7798-70, ISO 4017"
+            "description": "Standard code only, in Latin letters: DIN 933, ISO 4017, GOST 7798-70. Null if not stated."
           },
           "coating": {
             "type": ["string", "null"],
-            "enum": ["цинк", "горячий цинк", "без покрытия", "никель", null],
-            "description": "Покрытие. «оцинкованный» > цинк"
+            "enum": ["zinc", "hot_dip_zinc", "phosphate", "black_oxide", "nickel", "none", "other", null],
+            "description": "zinc: zinc-plated or galvanised. hot_dip_zinc: hot-dip galvanised. phosphate: phosphated. black_oxide: oxidised. nickel: nickel-plated. none: explicitly without coating or plain. other: any other stated coating (describe it in notes). Null if not stated."
           },
           "qty": {
             "type": "number",
-            "description": "Количество, положительное число"
+            "description": "Quantity, a positive number."
           },
-          "unit": { "type": "string", "enum": ["шт", "кг", "уп"] }
+          "unit": {
+            "type": "string",
+            "enum": ["pcs", "kg", "pack"],
+            "description": "pcs: pieces. kg: kilograms. pack: packs, boxes or packages."
+          }
         },
         "required": ["name", "size", "standard", "coating", "qty", "unit"]
       }
     },
     "delivery_date": {
       "type": ["string", "null"],
-      "description": "Дата доставки YYYY-MM-DD. Относительные сроки (завтра, до пятницы) переведи в дату от сегодняшнего дня"
+      "description": "Delivery date as YYYY-MM-DD. Convert relative deadlines ('tomorrow', 'by Friday') to a date using today's date. Null if no deadline is given."
     },
     "delivery_text": {
       "type": ["string", "null"],
-      "description": "Срок доставки так, как написал клиент"
+      "description": "The delivery deadline exactly as the customer wrote it, or null."
     },
     "clarifications": {
       "type": "array",
-      "description": "Вопросы к клиенту по неясным или неуказанным характеристикам",
+      "description": "Questions to the customer about missing or ambiguous details that block the order. Ask about a line's attributes once per line. Put questions about the whole order (item_index = null) only once. Do not ask about the delivery date if the customer did not mention one.",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
           "item_index": {
             "type": ["integer", "null"],
-            "description": "Номер позиции в items, начиная с 0; null — если вопрос ко всему заказу"
+            "description": "Zero-based index of the line in items, or null for a question about the whole order."
           },
           "field": {
             "type": "string",
-            "description": "Какое поле неясно: coating, size, standard, qty..."
+            "description": "The unclear field: size, standard, coating, qty, unit, name, or order."
           },
           "question": {
             "type": "string",
-            "description": "Короткий вопрос клиенту"
+            "description": "A short question to the customer, in the language of the customer's message."
           }
         },
         "required": ["item_index", "field", "question"]
@@ -68,21 +81,8 @@
     },
     "notes": {
       "type": ["string", "null"],
-      "description": "Вся прочая полезная информация из письма, не вошедшая в другие поля: адрес доставки, условия оплаты, срочность, контактное лицо, телефон. Пиши кратко, сохраняя смысл"
-    },
-    "request_type": {
-      "type": "string",
-      "enum": ["order", "price_request", "question", "not_order"],
-      "description": "order — твёрдый заказ; price_request — запрос цены или условного заказа («если недорого — возьмём»); question — вопрос без заказа; not_order — письмо не о заказе"
+      "description": "Any other useful information from the message that does not fit other fields: delivery address, payment terms, urgency, contact person, phone, coating details for 'other'. Keep it short."
     }
   },
-  "required": [
-    "customer",
-    "items",
-    "delivery_date",
-    "delivery_text",
-    "clarifications",
-    "notes",
-    "request_type"
-  ]
+  "required": ["request_type", "customer", "items", "delivery_date", "delivery_text", "clarifications", "notes"]
 }
